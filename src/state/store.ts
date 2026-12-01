@@ -5,6 +5,7 @@ import { todayISO, currentDay, nextOpenDay, rankInfo, streak } from './plan';
 import { ACHIEVEMENTS, XP, COSMETICS } from '../data/progression';
 import { CHALLENGES, challengeById } from '../data/challenges';
 import { TOTAL_DAYS, DAYS_PER_WEEK, WEEKS } from '../data/curriculum';
+import { courseById } from '../data/courses';
 import { bus } from '../lib/bus';
 
 export const defaultState = (): GameState => ({
@@ -14,7 +15,7 @@ export const defaultState = (): GameState => ({
     appearance: { skin: '#e0a979', hair: '#2b1d14', hairStyle: 0, shirt: '#4f7cff', pants: '#2b2f3a' },
     equipped: {},
   },
-  done: {}, moved: {}, unlockedDay: 0, challenges: {}, quiz: {}, projects: [], agenda: [], notes: [], log: [],
+  done: {}, moved: {}, unlockedDay: 0, challenges: {}, courses: {}, quiz: {}, projects: [], agenda: [], notes: [], log: [],
   studyMinutes: {}, xp: 0, achievements: {}, pomodoro: { completed: 0, work: 25, brk: 5 },
   settings: { sound: false, dayNight: 'auto' }, mentor: [],
 });
@@ -138,6 +139,58 @@ export function finishQuiz(missionId: string | null, right: number, total: numbe
   });
 }
 
+export function toggleCourseModule(courseId: string, moduleId: string) {
+  update((d) => {
+    const c = (d.courses[courseId] ??= { modules: {} });
+    const m = courseById(courseId)?.modules.find((x) => x.id === moduleId);
+    if (c.modules[moduleId]) {
+      delete c.modules[moduleId];
+      d.xp = Math.max(0, d.xp - XP.moduloCurso);
+      d.log.unshift({ at: now(), text: `Módulo desmarcado: ${m?.title ?? moduleId}`, xp: -XP.moduloCurso });
+    } else {
+      c.modules[moduleId] = now();
+      grant(d, XP.moduloCurso, `${courseById(courseId)?.name}: ${m?.title ?? moduleId}`);
+    }
+  });
+}
+
+export function toggleCourseSetup(courseId: string, idx: number) {
+  update((d) => {
+    const c = (d.courses[courseId] ??= { modules: {} });
+    c.setup ??= {};
+    if (c.setup[idx]) delete c.setup[idx]; else c.setup[idx] = now();
+  }, { silent: true });
+}
+
+export function toggleModuleStep(courseId: string, moduleId: string, idx: number) {
+  update((d) => {
+    const c = (d.courses[courseId] ??= { modules: {} });
+    c.steps ??= {};
+    const cur = new Set(c.steps[moduleId] ?? []);
+    if (cur.has(idx)) cur.delete(idx); else cur.add(idx);
+    c.steps[moduleId] = [...cur].sort();
+  }, { silent: true });
+}
+
+export function registerCertificate(courseId: string, url: string) {
+  update((d) => {
+    const c = (d.courses[courseId] ??= { modules: {} });
+    const first = !c.cert;
+    c.cert = url; c.certAt = now();
+    if (first) grant(d, XP.certificado, `Certificado: ${courseById(courseId)?.name}`);
+  });
+}
+
+export function removeCertificate(courseId: string) {
+  update((d) => {
+    const c = d.courses[courseId];
+    if (!c?.cert) return;
+    delete c.cert; delete c.certAt;
+    d.xp = Math.max(0, d.xp - XP.certificado);
+    d.log.unshift({ at: now(), text: `Certificado removido: ${courseById(courseId)?.name}`, xp: -XP.certificado });
+  }, { silent: true });
+}
+
 export function addProject(title: string, url: string) {
   update((d) => {
     d.projects.push({ id: crypto.randomUUID(), title, url, at: now() });
@@ -227,6 +280,10 @@ function checkAchievements(rankBefore: number) {
   if (d.projects.length >= 1) give('projeto-1');
   if (d.projects.length >= 3) give('projeto-3');
   if (d.notes.length >= 5) give('notas-5');
+  const certs = Object.entries(d.courses ?? {}).filter(([, c]) => c.cert);
+  if (certs.length >= 1) give('certificado-1');
+  if (certs.length >= 5) give('certificados-5');
+  if (certs.filter(([id]) => courseById(id)?.provider === 'Anthropic Academy').length >= 3) give('anthropic-3');
   const r = rankInfo(d).rank;
   if (r.n > rankBefore) {
     bus.emit('toast', { kind: 'rank', text: `Promoção! Agora você é ${r.title}${r.unlock ? ` · desbloqueou: ${r.unlock}` : ''}` });

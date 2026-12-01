@@ -103,7 +103,7 @@ export function App() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (modalOpen || (e.target as HTMLElement).closest('input,textarea,select,.cm-editor')) return;
-      const map: Record<string, () => void> = { m: () => setTrackerOpen((v) => !v), k: () => open({ kind: 'skills' }), n: () => open({ kind: 'notes' }), p: togglePomo, f: () => setFocus((v) => !v), h: () => open({ kind: 'help' }) };
+      const map: Record<string, () => void> = { m: () => setTrackerOpen((v) => !v), k: () => open({ kind: 'skills' }), n: () => open({ kind: 'notes' }), p: togglePomo, f: () => setFocus((v) => !v), h: () => open({ kind: 'help' }), c: () => open({ kind: 'courses' }) };
       map[e.key.toLowerCase()]?.();
     };
     window.addEventListener('keydown', k);
@@ -191,6 +191,7 @@ export function App() {
           <button onClick={togglePomo} className={pomo ? 'on' : ''} title="Pomodoro (P)"><span className="pomo-mini">{mmss}</span><span>{!pomo ? 'Pomodoro' : pomo.paused ? 'Pausado' : pomo.phase === 'work' ? 'Foco' : 'Pausa'}</span></button>
           <button onClick={() => setFocus(true)} title="Modo foco (F)"><span className="ico">◎</span><span>Foco <kbd>F</kbd></span></button>
           <button onClick={() => open({ kind: 'planner' })}><span className="ico">☰</span><span>Plano</span></button>
+          <button onClick={() => open({ kind: 'courses' })}><span className="ico">🎓</span><span>Cursos <kbd>C</kbd></span></button>
           <button onClick={() => open({ kind: 'skills' })}><span className="ico">✦</span><span>Skills <kbd>K</kbd></span></button>
           <button onClick={() => open({ kind: 'notes' })}><span className="ico">✎</span><span>Notas <kbd>N</kbd></span></button>
           <button onClick={() => open({ kind: 'mentor' })}><span className="ico">◆</span><span>Ada</span></button>
@@ -240,7 +241,7 @@ function renderPanel(p: P.Panel, open: (p: P.Panel) => void, close: () => void) 
     case 'agenda': return <P.AgendaPanel onClose={close} />;
     case 'notes': return <P.NotesPanel onClose={close} />;
     case 'library': return <P.LibraryPanel onClose={close} />;
-    case 'courses': return <P.CoursesPanel onClose={close} />;
+    case 'courses': return <P.CoursesPanel onClose={close} focus={'focus' in p ? p.focus : undefined} focusModule={'focusModule' in p ? p.focusModule : undefined} />;
     case 'projects': return <P.ProjectsPanel onClose={close} />;
     case 'planner': return <P.PlannerPanel open={open} onClose={close} />;
     case 'wardrobe': return <P.WardrobePanel onClose={close} />;

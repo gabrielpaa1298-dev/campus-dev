@@ -6,11 +6,12 @@ import { ACHIEVEMENTS, RANKS, COSMETICS } from '../data/progression';
 import {
   useGame, getState, completeMission, uncompleteMission, deferMission, advanceDay, answerQuestion, finishQuiz,
   addProject, removeProject, addAgenda, toggleAgenda, removeAgenda, saveNote, removeNote, setProfile, setSettings,
-  cosmeticUnlocked, storageName, resetAll, update,
+  cosmeticUnlocked, storageName, resetAll, update, toggleCourseModule, registerCertificate, removeCertificate, toggleCourseSetup, toggleModuleStep,
 } from '../state/store';
-import { currentDay, missionsForDay, weekOf, rankInfo, schedule, pickQuestions, weekStats, streak, todayISO } from '../state/plan';
+import { currentDay, missionsForDay, weekOf, rankInfo, schedule, pickQuestions, weekStats, streak, todayISO, certCount } from '../state/plan';
 import type { Mission, GameState, Appearance } from '../state/types';
 import { Modal, Bar, Avatar, fmtDate, fmtDateTime, safeUrl } from './common';
+import { COURSES, LEVELS, TRACK_LABEL, courseById, modulesForWeek, type Level } from '../data/courses';
 import { CodeEditor } from './CodeEditor';
 import { bus } from '../lib/bus';
 import { sfx } from '../lib/sound';
@@ -22,7 +23,8 @@ export type Panel =
   | { kind: 'challenge'; id: string; minutes?: number }
   | { kind: 'challenges' | 'review' | 'trophies' | 'rank' | 'reports' | 'agenda' | 'notes' | 'library' | 'courses' | 'projects' | 'planner' | 'wardrobe' | 'settings' | 'skills' | 'mentor' | 'mentor-ex' | 'help' }
   | { kind: 'mentor'; seed?: string }
-  | { kind: 'quiz'; missionId: string };
+  | { kind: 'quiz'; missionId: string }
+  | { kind: 'courses'; focus?: string; focusModule?: string };
 
 type Open = (p: Panel) => void;
 
@@ -40,13 +42,13 @@ export function RoomPanel({ room, open, onClose }: { room: RoomId; open: Open; o
   const today = missionsForDay(s, day).filter((m) => m.room === room);
   const extra: Record<RoomId, [string, Panel][]> = {
     quarto: [['Planejar o dia', { kind: 'planner' }], ['Guarda-roupa', { kind: 'wardrobe' }]],
-    cursos: [['Cursos do cronograma', { kind: 'courses' }]],
+    cursos: [['Trilha de cursos e certificados', { kind: 'courses' }]],
     faculdade: [['Agenda de provas e trabalhos', { kind: 'agenda' }]],
     biblioteca: [['Materiais da semana', { kind: 'library' }], ['Minhas anotações', { kind: 'notes' }]],
     programacao: [['Todos os desafios', { kind: 'challenges' }]],
     projetos: [['Projetos do portfólio', { kind: 'projects' }]],
     revisao: [['Revisão livre', { kind: 'review' }]],
-    ia: [['Conversar com a Ada', { kind: 'mentor' }], ['Gerar exercício com IA', { kind: 'mentor-ex' }]],
+    ia: [['Conversar com a Ada', { kind: 'mentor' }], ['Gerar exercício com IA', { kind: 'mentor-ex' }], ['Cursos da Anthropic', { kind: 'courses', focus: 'anth-api' }]],
     conquistas: [['Árvore de habilidades', { kind: 'skills' }], ['Conquistas', { kind: 'trophies' }], ['Relatórios', { kind: 'reports' }], ['Cargo e requisitos', { kind: 'rank' }]],
   };
   const agendaToday = room === 'faculdade' ? s.agenda.filter((a) => !a.done && a.date <= todayISO()) : [];
@@ -105,6 +107,7 @@ export function ActivityPanel({ mission, open, onClose }: { mission: Mission; op
           <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>{w.lessons.map((l, i) => <li key={l} style={{ fontWeight: i === m.day % DAYS_PER_WEEK ? 700 : 400, color: i === m.day % DAYS_PER_WEEK ? 'var(--gold)' : undefined }}>{l}</li>)}</ol>
         </div>
       )}
+      {(m.kind === 'curso' || m.kind === 'ia') && <WeekCourses week={w.n} open={open} />}
       <h3>Objetivos</h3>
       <div className="list-clean" style={{ marginBottom: 14 }}>
         {objectives.map((o, i) => (
@@ -200,6 +203,15 @@ export function TrophiesPanel({ onClose }: { onClose: () => void }) {
   const s = useGame((x) => x);
   return (
     <Modal title="Conquistas" eyebrow={`${Object.keys(s.achievements).length} de ${ACHIEVEMENTS.length} medalhas · +25 XP cada`} onClose={onClose}>
+      <h3>Certificados</h3>
+      {certCount(s) === 0 ? <p className="small muted">Nenhum certificado ainda. Eles aparecem aqui quando você registra o link na Trilha de cursos.</p> : (
+        <div className="grid2" style={{ marginBottom: 16 }}>{COURSES.filter((c) => s.courses[c.id]?.cert).map((c) => (
+          <a key={c.id} className="ach on" href={safeUrl(s.courses[c.id].cert!) ?? '#'} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <div className="medal">🎓</div><div><b>{c.name}</b><div className="small muted">{c.provider} · {fmtDate(s.courses[c.id].certAt!)}</div></div>
+          </a>
+        ))}</div>
+      )}
+      <h3>Medalhas</h3>
       <div className="grid2">
         {ACHIEVEMENTS.map((a) => (
           <div key={a.id} className={`ach ${s.achievements[a.id] ? 'on' : ''}`}>
@@ -328,24 +340,161 @@ export function LibraryPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function CoursesPanel({ onClose }: { onClose: () => void }) {
-  const rows: [string, string, string, string][] = [
-    ['CS50 (Harvard)', 'Fundamentos de computação; nome reconhecido por recrutadores', 'Grátis', 'https://cs50.harvard.edu/x/'],
-    ['Full Stack Open (Univ. de Helsinki)', 'React, Node, TypeScript, testes, banco de dados — com certificado', 'Grátis', 'https://fullstackopen.com/en/'],
-    ['Rocketseat', 'Reforço em português quando travar', 'Grátis / pago', 'https://www.rocketseat.com.br/'],
-    ['Curso em Vídeo', 'Reforço em português (lógica, JavaScript)', 'Grátis', 'https://www.cursoemvideo.com/'],
-    ['Faculdade EAD de ADS (opcional)', 'Passar no filtro de vagas que pedem graduação "cursando"', 'Pago', ''],
-  ];
+export function CoursesPanel({ onClose, focus, focusModule }: { onClose: () => void; focus?: string; focusModule?: string }) {
+  const s = useGame((x) => x);
+  const curWeek = weekOf(currentDay(s).day).n;
+  const curLevel: Level = curWeek <= 8 ? 1 : 2;
+  const [level, setLevel] = useState<Level>(focus ? courseById(focus)?.level ?? curLevel : curLevel);
+  const [openId, setOpenId] = useState<string | null>(focus ?? null);
+  const [cert, setCert] = useState('');
+  const certs = certCount(s);
+  const order = { principal: 0, ia: 1, extra: 2, pago: 3 };
+  const list = COURSES.filter((c) => c.level === level).sort((a, b) => order[a.track] - order[b.track] || a.modules[0].week - b.modules[0].week);
   return (
-    <Modal title="Cursos do cronograma" eyebrow="Os mesmos do seu doc — abrem em outra aba" onClose={onClose}>
-      <div style={{ display: 'grid', gap: 8 }}>{rows.map(([n, d, c, u]) => (
-        <div key={n} className="box row" style={{ justifyContent: 'space-between' }}>
-          <div style={{ flex: '1 1 260px' }}><b>{n}</b><div className="small muted">{d}</div></div>
-          <span className="tag">{c}</span>
-          {u ? <a className="btn" href={u} target="_blank" rel="noreferrer">Abrir ↗</a> : <span className="small muted">registre aulas na Agenda</span>}
-        </div>
-      ))}</div>
+    <Modal wide title="Trilha de cursos" eyebrow={`${certs} certificado(s) registrado(s) · cada módulo vale +20 XP e cada certificado +150 XP`} onClose={onClose}>
+      <div className="row" style={{ marginBottom: 10 }}>
+        {LEVELS.map((l) => {
+          const cs = COURSES.filter((c) => c.level === l.id && c.track !== 'pago');
+          const got = cs.filter((c) => s.courses[c.id]?.cert).length;
+          return <button key={l.id} className={`btn ${level === l.id ? 'primary' : 'ghost'}`} onClick={() => { setLevel(l.id); setOpenId(null); }}>{l.id}. {l.title} <span className="small" style={{ opacity: 0.7 }}>{got}/{cs.length}</span></button>;
+        })}
+      </div>
+      <p className="small muted" style={{ marginTop: 0 }}>{LEVELS.find((l) => l.id === level)!.desc} Cada curso tem um passo a passo: faça a preparação uma vez e, em cada módulo, siga os passos no site oficial. O módulo só pode ser concluído depois de todos os passos e da entrega.</p>
+      <div style={{ display: 'grid', gap: 8 }}>
+        {list.map((c) => {
+          const p = s.courses[c.id];
+          const done = c.modules.filter((m) => p?.modules[m.id]).length;
+          const isOpen = openId === c.id;
+          const weeks = [...new Set(c.modules.map((m) => m.week))];
+          return (
+            <div key={c.id} className="box" style={{ borderColor: p?.cert ? 'var(--mint)' : undefined }}>
+              <button onClick={() => { setOpenId(isOpen ? null : c.id); setCert(''); }} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }} aria-expanded={isOpen}>
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <div style={{ flex: '1 1 300px' }}>
+                    <b style={{ fontSize: 15.5 }}>{c.name}</b>
+                    <div className="small muted">{c.provider} · {c.language} · {weeks[0] > 24 ? 'fase 2, ' : ''}{weeks.length > 1 ? `semanas ${weeks[0]}–${weeks[weeks.length - 1]}` : `semana ${weeks[0]}`}</div>
+                  </div>
+                  <div className="row">
+                    <span className="tag">{TRACK_LABEL[c.track]}</span>
+                    <span className={`tag ${c.cost.startsWith('Grátis') ? 'ok' : 'warn'}`}>{c.cost}</span>
+                    {p?.cert ? <span className="tag ok">🎓 Certificado</span> : <span className="tag">{done}/{c.modules.length}</span>}
+                  </div>
+                </div>
+                <div style={{ marginTop: 8 }}><Bar value={(done / c.modules.length) * 100} kind={p?.cert ? 'mint' : ''} /></div>
+              </button>
+              {isOpen && (
+                <div style={{ marginTop: 12, display: 'grid', gap: 10 }}>
+                  <p className="small" style={{ margin: 0 }}><b>Por que fazer:</b> {c.why}</p>
+                  <p className="small muted" style={{ margin: 0 }}><b>Certificado:</b> {c.certificate}</p>
+                  {c.note && <p className="small muted" style={{ margin: 0 }}>⚠ {c.note}</p>}
+                  <CourseSteps courseId={c.id} focusModule={focusModule} curWeek={curWeek} />
+                  <div className="row">
+                    <a className="btn" href={c.url} target="_blank" rel="noreferrer">Abrir curso ↗</a>
+                  </div>
+                  {p?.cert ? (
+                    <div className="row small" style={{ justifyContent: 'space-between' }}>
+                      <span>Certificado: <a href={safeUrl(p.cert) ?? '#'} target="_blank" rel="noreferrer">{p.cert}</a></span>
+                      <button className="btn ghost small" onClick={() => removeCertificate(c.id)}>Remover</button>
+                    </div>
+                  ) : !c.certificate.startsWith('Não emite') && (
+                    <form className="row" style={{ flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); if (safeUrl(cert)) { registerCertificate(c.id, cert.trim()); setCert(''); sfx('success'); } }}>
+                      <input value={cert} onChange={(e) => setCert(e.target.value)} placeholder="Link do certificado (https://…)" />
+                      <button className="btn primary" disabled={!safeUrl(cert)}>Registrar</button>
+                    </form>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </Modal>
+  );
+}
+
+function CourseSteps({ courseId, focusModule, curWeek }: { courseId: string; focusModule?: string; curWeek: number }) {
+  const s = useGame((x) => x);
+  const c = courseById(courseId)!;
+  const p = s.courses[c.id];
+  const setup = c.setup ?? [];
+  const setupDone = setup.every((_, i) => p?.setup?.[i]);
+  const firstOpen = c.modules.find((m) => !p?.modules[m.id])?.id;
+  const [openMod, setOpenMod] = useState<string | undefined>(focusModule ?? firstOpen);
+  const steps = c.steps ?? [];
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      {setup.length > 0 && (
+        <div className="box" style={{ borderColor: setupDone ? 'var(--line)' : 'var(--gold)' }}>
+          <h3>{setupDone ? '✓ Preparação feita' : '1º passo: preparação (uma vez só)'}</h3>
+          <div className="list-clean">
+            {setup.map((st, i) => (
+              <label key={i} className="objective">
+                <input type="checkbox" checked={!!p?.setup?.[i]} onChange={() => toggleCourseSetup(c.id, i)} />
+                <span style={{ flex: 1 }}>{st.title}{st.url && <> · <a href={st.url} target="_blank" rel="noreferrer">abrir ↗</a></>}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      <h3 style={{ margin: '4px 0 0' }}>Módulos — siga os passos e só então conclua</h3>
+      {c.modules.map((m, mi) => {
+        const done = !!p?.modules[m.id];
+        const ticked = new Set(p?.steps?.[m.id] ?? []);
+        const all = steps.every((_, i) => ticked.has(i));
+        const isOpen = openMod === m.id;
+        return (
+          <div key={m.id} className="box" style={{ padding: 0, borderColor: done ? 'var(--mint)' : m.week === curWeek ? 'var(--gold)' : undefined }}>
+            <button onClick={() => setOpenMod(isOpen ? undefined : m.id)} aria-expanded={isOpen} style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'center', padding: '10px 12px', width: '100%', boxSizing: 'border-box' }}>
+              <span className={`check ${done ? 'on' : ''}`}>{done ? '✓' : mi + 1}</span>
+              <span style={{ flex: 1 }}>{m.title}<span className="small muted" style={{ display: 'block' }}>Semana {m.week}{m.week === curWeek ? ' · esta semana' : ''} · {done ? 'concluído' : `${ticked.size}/${steps.length} passos`}</span></span>
+              <span className="muted">{isOpen ? '▴' : '▾'}</span>
+            </button>
+            {isOpen && (
+              <div style={{ padding: '0 12px 12px', display: 'grid', gap: 8 }}>
+                <a className="btn" href={m.url ?? c.url} target="_blank" rel="noreferrer" style={{ justifySelf: 'start' }}>Abrir este módulo no site oficial ↗</a>
+                <ol className="list-clean" style={{ counterReset: 'n' }}>
+                  {steps.map((st, i) => (
+                    <li key={i}>
+                      <label className="objective">
+                        <input type="checkbox" checked={ticked.has(i)} disabled={done} onChange={() => toggleModuleStep(c.id, m.id, i)} />
+                        <span><b>{i + 1}.</b> {st}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ol>
+                <div className="small"><b>Entrega que comprova:</b> {m.deliverable}</div>
+                {done ? <button className="btn ghost" style={{ justifySelf: 'start' }} onClick={() => toggleCourseModule(c.id, m.id)}>Desmarcar módulo</button>
+                  : <button className="btn primary" style={{ justifySelf: 'start' }} disabled={!all || !setupDone} onClick={() => { toggleCourseModule(c.id, m.id); sfx('xp'); const nx = c.modules[mi + 1]; if (nx) setOpenMod(nx.id); }}>
+                      {!setupDone ? 'Faça a preparação primeiro' : !all ? 'Marque todos os passos para concluir' : 'Concluir módulo (+20 XP)'}
+                    </button>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function WeekCourses({ week, open }: { week: number; open: Open }) {
+  const s = useGame((x) => x);
+  const items = modulesForWeek(week);
+  if (!items.length) return null;
+  return (
+    <div className="box" style={{ marginBottom: 12 }}>
+      <h3>Cursos desta semana</h3>
+      <div className="list-clean">
+        {items.map(({ course, module }) => {
+          const done = !!s.courses[course.id]?.modules[module.id];
+          return (
+            <button key={course.id + module.id} className="objective" style={{ textAlign: 'left', width: '100%' }} onClick={() => open({ kind: 'courses', focus: course.id, focusModule: module.id })}>
+              <span className={`check ${done ? 'on' : ''}`}>{done ? '✓' : ''}</span>
+              <span style={{ flex: 1 }}><b>{course.name}</b> — {module.title}<span className="small muted" style={{ display: 'block' }}>{done ? 'Concluído' : 'Abrir o passo a passo →'}</span></span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -406,6 +555,10 @@ export function PlannerPanel({ open, onClose }: { open: Open; onClose: () => voi
         const pct = Math.max(0, Math.min(100, ((sch.open - first) / len) * 100));
         return <div key={mo.n} className="box"><div className="row" style={{ justifyContent: 'space-between' }}><b>Mês {mo.n} — {mo.title}</b><span className="small muted">{Math.round(pct)}%</span></div><div className="small muted" style={{ margin: '2px 0 6px' }}>{mo.goal}</div><Bar value={pct} kind="mint" /></div>;
       })}</div>
+      <div className="box" style={{ marginTop: 6 }}>
+        <div className="row" style={{ justifyContent: 'space-between' }}><b>Fase 2 — Avançado (semanas 25 a 48)</b><button className="btn small" onClick={() => open({ kind: 'courses' })}>Ver trilha</button></div>
+        <div className="small muted">React avançado, GraphQL, React Native, Next.js, CS50 Web, System Design, CS50 AI e AWS — o caminho de júnior até os cargos avançados do Campus.</div>
+      </div>
       <div className="row" style={{ marginTop: 14 }}><button className="btn ghost" onClick={() => open({ kind: 'settings' })}>Ajustes e backup</button></div>
     </Modal>
   );
@@ -568,7 +721,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
         <div className="box"><h3>Interagir</h3><b>E</b> ou espaço perto de computadores, quadros, estantes e da mentora Ada.</div>
         <div className="box"><h3>Missões</h3>Clique numa missão no painel para a seta dourada te guiar até a sala certa.</div>
         <div className="box"><h3>Evolução</h3>XP vem de evidências: testes aprovados, revisões e projetos com link. Cargos exigem habilidades.</div>
-        <div className="box"><h3>Atalhos</h3>M missões · K habilidades · N anotações · P pomodoro · F foco · Esc fecha.</div>
+        <div className="box"><h3>Atalhos</h3>M missões · C cursos · K habilidades · N anotações · P pomodoro · F foco · Esc fecha.</div>
         <div className="box"><h3>Salas</h3>{ROOMS.map((r) => r.name).join(' · ')}</div>
       </div>
     </Modal>

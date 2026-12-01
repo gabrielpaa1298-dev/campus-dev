@@ -6,15 +6,16 @@ export interface RankReq {
   skills: { id: string; min: number }[];
   challenges: number;
   projects: number;
+  certs?: number;
 }
 export interface RankDef { n: number; title: string; req: RankReq; unlock?: string }
 
 export const RANKS: RankDef[] = [
   { n: 1, title: 'Iniciante', req: { skills: [], challenges: 0, projects: 0 } },
   { n: 2, title: 'Aprendiz de programação', req: { skills: [{ id: 'logica', min: 60 }, { id: 'git', min: 50 }], challenges: 3, projects: 0 }, unlock: 'Óculos' },
-  { n: 3, title: 'Programador em formação', req: { skills: [{ id: 'algoritmos', min: 60 }, { id: 'js', min: 60 }, { id: 'async', min: 50 }], challenges: 8, projects: 1 }, unlock: 'Moletom dev' },
-  { n: 4, title: 'Desenvolvedor júnior', req: { skills: [{ id: 'react', min: 70 }, { id: 'node', min: 70 }, { id: 'sql', min: 70 }, { id: 'testes', min: 60 }, { id: 'portfolio', min: 70 }], challenges: 15, projects: 3 }, unlock: 'Headset' },
-  { n: 5, title: 'Desenvolvedor intermediário', req: { skills: [{ id: 'ts', min: 90 }, { id: 'hooks', min: 90 }, { id: 'rest', min: 90 }, { id: 'auth', min: 90 }, { id: 'cicd', min: 80 }], challenges: 21, projects: 5 }, unlock: 'Jaqueta' },
+  { n: 3, title: 'Programador em formação', req: { skills: [{ id: 'algoritmos', min: 60 }, { id: 'js', min: 60 }, { id: 'async', min: 50 }], challenges: 8, projects: 1, certs: 1 }, unlock: 'Moletom dev' },
+  { n: 4, title: 'Desenvolvedor júnior', req: { skills: [{ id: 'react', min: 70 }, { id: 'node', min: 70 }, { id: 'sql', min: 70 }, { id: 'testes', min: 60 }, { id: 'portfolio', min: 70 }], challenges: 15, projects: 3, certs: 3 }, unlock: 'Headset' },
+  { n: 5, title: 'Desenvolvedor intermediário', req: { skills: [{ id: 'ts', min: 90 }, { id: 'hooks', min: 90 }, { id: 'rest', min: 90 }, { id: 'auth', min: 90 }, { id: 'cicd', min: 80 }], challenges: 21, projects: 5, certs: 6 }, unlock: 'Jaqueta' },
   { n: 6, title: 'Desenvolvedor avançado', req: { skills: [{ id: 'seguranca', min: 90 }, { id: 'docker', min: 90 }, { id: 'agentes', min: 70 }], challenges: 24, projects: 8 }, unlock: 'Coroa de pixel' },
   { n: 7, title: 'Especialista', req: { skills: [{ id: 'leetcode', min: 100 }, { id: 'agentes', min: 100 }], challenges: 24, projects: 12 } },
   { n: 8, title: 'Arquiteto de software', req: { skills: [{ id: 'cicd', min: 100 }, { id: 'seguranca', min: 100 }], challenges: 24, projects: 20 } },
@@ -41,6 +42,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'projeto-3', title: 'Portfólio pronto', desc: 'Registrar 3 projetos entregues' },
   { id: 'mentor', title: 'Boa pergunta', desc: 'Conversar com a mentora Ada' },
   { id: 'notas-5', title: 'Caderno cheio', desc: 'Escrever 5 anotações' },
+  { id: 'certificado-1', title: 'Diplomado', desc: 'Registrar o primeiro certificado de curso' },
+  { id: 'certificados-5', title: 'Parede de diplomas', desc: 'Registrar 5 certificados' },
+  { id: 'anthropic-3', title: 'Fluente em IA', desc: 'Registrar 3 certificados da Anthropic Academy' },
 ];
 
 /** XP por tipo de evidência — o grosso do XP vem de coisas verificáveis. */
@@ -52,6 +56,8 @@ export const XP = {
   desafio: [0, 40, 60, 90] as number[],
   questao: 8,
   pomodoro: 2,
+  moduloCurso: 20,
+  certificado: 150,
 };
 
 /** Nível do personagem: curva suave, independente do cargo. */

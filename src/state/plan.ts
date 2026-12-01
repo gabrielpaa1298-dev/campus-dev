@@ -3,6 +3,7 @@ import { CHALLENGES } from '../data/challenges';
 import { QUESTIONS } from '../data/quizzes';
 import { SKILLS } from '../data/skills';
 import { RANKS, levelFromXp } from '../data/progression';
+import { COURSES } from '../data/courses';
 import type { GameState, Mission } from './types';
 
 export const todayISO = (d = new Date()) => {
@@ -120,6 +121,8 @@ export function skillProgress(s: GameState): Record<string, number> {
     if (chs.length) parts.push([chs.filter((c) => s.challenges[c.id]?.passed).length / chs.length, 0.35]);
     const qs = QUESTIONS.filter((q) => q.skill === sk.id);
     if (qs.length) parts.push([qs.filter((q) => (s.quiz[q.id]?.box ?? 0) >= 1).length / qs.length, 0.25]);
+    const mods = COURSES.filter((c) => c.track !== 'pago' && c.skills.includes(sk.id)).flatMap((c) => c.modules.map((m) => !!s.courses?.[c.id]?.modules[m.id]));
+    if (mods.length) parts.push([mods.filter(Boolean).length / mods.length, 0.3]);
     if (sk.id === 'portfolio' || sk.id === 'carreira') parts.push([Math.min(s.projects.length / 3, 1), 0.4]);
     if (sk.id === 'ia_api' || sk.id === 'agentes') {
       const n = Object.keys(s.done).filter((k) => k.endsWith(':ia')).length;
@@ -136,7 +139,7 @@ export function rankInfo(s: GameState) {
   const passed = Object.values(s.challenges).filter((c) => c.passed).length;
   const meets = (i: number) => {
     const r = RANKS[i].req;
-    return r.skills.every((k) => (sp[k.id] ?? 0) >= k.min) && passed >= r.challenges && s.projects.length >= r.projects;
+    return r.skills.every((k) => (sp[k.id] ?? 0) >= k.min) && passed >= r.challenges && s.projects.length >= r.projects && certCount(s) >= (r.certs ?? 0);
   };
   let idx = 0;
   while (idx + 1 < RANKS.length && meets(idx + 1)) idx++;
@@ -145,9 +148,12 @@ export function rankInfo(s: GameState) {
     ...next.req.skills.map((k) => ({ label: `${SKILLS.find((x) => x.id === k.id)?.name} ${k.min}%`, ok: (sp[k.id] ?? 0) >= k.min, cur: `${sp[k.id] ?? 0}%` })),
     { label: `${next.req.challenges} desafios aprovados`, ok: passed >= next.req.challenges, cur: String(passed) },
     { label: `${next.req.projects} projetos entregues`, ok: s.projects.length >= next.req.projects, cur: String(s.projects.length) },
+    ...(next.req.certs ? [{ label: `${next.req.certs} certificados de curso`, ok: certCount(s) >= next.req.certs, cur: String(certCount(s)) }] : []),
   ] : [];
   return { rank: RANKS[idx], next, nextReqs, skills: sp, passed, ...levelFromXp(s.xp) };
 }
+
+export const certCount = (s: GameState) => Object.values(s.courses ?? {}).filter((c) => c.cert).length;
 
 export function streak(s: GameState) {
   const days = new Set(Object.values(s.done).map((d) => d.at.slice(0, 10)));

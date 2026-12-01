@@ -3,6 +3,7 @@ import { currentDay, missionsForDay, rankInfo, schedule, streak, weekOf } from '
 import { CHALLENGES } from '../data/challenges';
 import { QUESTIONS } from '../data/quizzes';
 import { SKILLS } from '../data/skills';
+import { COURSES } from '../data/courses';
 import type { ChatMsg } from '../state/types';
 import { supabase, getSession } from './supabase';
 
@@ -73,6 +74,7 @@ export function studentContext() {
     weak.length ? `Pontos fracos desta semana: ${weak.join(', ')}.` : '',
     wrongQs.length ? `Questões que errou recentemente: ${wrongQs.join(' / ')}.` : '',
     failing.length ? `Desafios ainda não aprovados: ${failing.join(', ')}.` : '',
+    `Cursos: ${COURSES.filter((c) => c.track !== 'pago').map((c) => { const p = s.courses?.[c.id]; const n = p ? Object.keys(p.modules).length : 0; return `${c.name} ${n}/${c.modules.length}${p?.cert ? ' (certificado)' : ''}`; }).join('; ')}.`,
   ].filter(Boolean).join('\n');
 }
 

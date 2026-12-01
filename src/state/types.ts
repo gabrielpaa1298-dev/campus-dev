@@ -9,6 +9,7 @@ export interface Project { id: string; title: string; url: string; at: string }
 export interface AgendaItem { id: string; title: string; date: string; kind: 'prova' | 'trabalho' | 'aula' | 'outro'; done: boolean }
 export interface Note { id: string; title: string; body: string; at: string }
 export interface LogEntry { at: string; text: string; xp: number }
+export interface CourseProgress { modules: Record<string, string>; cert?: string; certAt?: string; setup?: Record<number, string>; steps?: Record<string, number[]> }
 export interface ChatMsg { role: 'user' | 'assistant'; content: string }
 
 export interface GameState {
@@ -28,6 +29,7 @@ export interface GameState {
   /** dia do plano liberado antecipadamente (botão "adiantar") */
   unlockedDay: number;
   challenges: Record<string, ChallengeState>;
+  courses: Record<string, CourseProgress>;
   quiz: Record<string, QuizState>;
   projects: Project[];
   agenda: AgendaItem[];

@@ -10,7 +10,7 @@ import type { GameState } from '../src/state/types';
 const base = (): GameState => ({
   version: 1,
   profile: { name: 'T', onboarded: true, startDate: '2026-12-01', studyStart: '19:00', appearance: { skin: '#000', hair: '#000', hairStyle: 0, shirt: '#000', pants: '#000' }, equipped: {} },
-  done: {}, moved: {}, unlockedDay: 0, challenges: {}, quiz: {}, projects: [], agenda: [], notes: [], log: [], studyMinutes: {}, xp: 0, achievements: {},
+  done: {}, moved: {}, unlockedDay: 0, challenges: {}, courses: {}, quiz: {}, projects: [], agenda: [], notes: [], log: [], studyMinutes: {}, xp: 0, achievements: {},
   pomodoro: { completed: 0, work: 25, brk: 5 }, settings: { sound: false, dayNight: 'auto' }, mentor: [],
 });
 
@@ -72,5 +72,20 @@ describe('progressão', () => {
   it('curva de nível', () => {
     expect(levelFromXp(0).level).toBe(1);
     expect(levelFromXp(100).level).toBe(2);
+  });
+});
+
+import { COURSES } from '../src/data/courses';
+describe('trilha de cursos', () => {
+  it('cursos têm habilidades válidas, ids únicos e semanas entre 1 e 48', () => {
+    expect(new Set(COURSES.map((c) => c.id)).size).toBe(COURSES.length);
+    for (const c of COURSES) {
+      for (const k of c.skills) expect(SKILLS.find((x) => x.id === k), `${c.id}:${k}`).toBeTruthy();
+      expect(c.url.startsWith('https://')).toBe(true);
+      for (const m of c.modules) { expect(m.week).toBeGreaterThanOrEqual(1); expect(m.week).toBeLessThanOrEqual(48); }
+    }
+  });
+  it('cobre os três níveis, do iniciante ao avançado', () => {
+    expect([1, 2, 3].every((l) => COURSES.some((c) => c.level === l))).toBe(true);
   });
 });
