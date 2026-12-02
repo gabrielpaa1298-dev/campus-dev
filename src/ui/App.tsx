@@ -14,6 +14,7 @@ import { Bar, Avatar, Modal } from './common';
 import * as P from './panels';
 import { SkillTree } from './SkillTree';
 import { MentorChat, ExerciseGenerator } from './Mentor';
+import { GuideCard } from './Guide';
 
 const ACTION_PANEL: Record<string, (room: RoomId) => P.Panel> = {
   missions: (room) => ({ kind: 'room', room }),
@@ -103,7 +104,7 @@ export function App() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (modalOpen || (e.target as HTMLElement).closest('input,textarea,select,.cm-editor')) return;
-      const map: Record<string, () => void> = { m: () => setTrackerOpen((v) => !v), k: () => open({ kind: 'skills' }), n: () => open({ kind: 'notes' }), p: togglePomo, f: () => setFocus((v) => !v), h: () => open({ kind: 'help' }), c: () => open({ kind: 'courses' }) };
+      const map: Record<string, () => void> = { m: () => setTrackerOpen((v) => !v), k: () => open({ kind: 'skills' }), n: () => open({ kind: 'notes' }), p: togglePomo, f: () => setFocus((v) => !v), h: () => open({ kind: 'help' }), c: () => open({ kind: 'guide' }) };
       map[e.key.toLowerCase()]?.();
     };
     window.addEventListener('keydown', k);
@@ -157,6 +158,7 @@ export function App() {
           </header>
           {trackerOpen && (
             <>
+              <GuideCard compact onOpenFull={() => open({ kind: 'guide' })} />
               {target && !finishedToday && (
                 <div className="guide">
                   <span>{room === target.room ? <>Você chegou. Interaja (<b>E</b>) com um objeto brilhando.</> : <>Siga a seta até <b>{roomById(target.room).name}</b>.</>}</span>
@@ -191,7 +193,8 @@ export function App() {
           <button onClick={togglePomo} className={pomo ? 'on' : ''} title="Pomodoro (P)"><span className="pomo-mini">{mmss}</span><span>{!pomo ? 'Pomodoro' : pomo.paused ? 'Pausado' : pomo.phase === 'work' ? 'Foco' : 'Pausa'}</span></button>
           <button onClick={() => setFocus(true)} title="Modo foco (F)"><span className="ico">◎</span><span>Foco <kbd>F</kbd></span></button>
           <button onClick={() => open({ kind: 'planner' })}><span className="ico">☰</span><span>Plano</span></button>
-          <button onClick={() => open({ kind: 'courses' })}><span className="ico">🎓</span><span>Cursos <kbd>C</kbd></span></button>
+          <button onClick={() => open({ kind: 'guide' })}><span className="ico">▶</span><span>Próximo <kbd>C</kbd></span></button>
+          <button onClick={() => open({ kind: 'courses' })}><span className="ico">🎓</span><span>Cursos</span></button>
           <button onClick={() => open({ kind: 'skills' })}><span className="ico">✦</span><span>Skills <kbd>K</kbd></span></button>
           <button onClick={() => open({ kind: 'notes' })}><span className="ico">✎</span><span>Notas <kbd>N</kbd></span></button>
           <button onClick={() => open({ kind: 'mentor' })}><span className="ico">◆</span><span>Ada</span></button>
@@ -241,6 +244,7 @@ function renderPanel(p: P.Panel, open: (p: P.Panel) => void, close: () => void) 
     case 'agenda': return <P.AgendaPanel onClose={close} />;
     case 'notes': return <P.NotesPanel onClose={close} />;
     case 'library': return <P.LibraryPanel onClose={close} />;
+    case 'guide': return <Modal title="Próximo passo" eyebrow="Uma coisa de cada vez — faça, marque e siga" onClose={close}><GuideCard onCatalog={() => open({ kind: 'courses' })} /></Modal>;
     case 'courses': return <P.CoursesPanel onClose={close} focus={'focus' in p ? p.focus : undefined} focusModule={'focusModule' in p ? p.focusModule : undefined} />;
     case 'projects': return <P.ProjectsPanel onClose={close} />;
     case 'planner': return <P.PlannerPanel open={open} onClose={close} />;

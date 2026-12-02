@@ -89,3 +89,18 @@ describe('trilha de cursos', () => {
     expect([1, 2, 3].every((l) => COURSES.some((c) => c.level === l))).toBe(true);
   });
 });
+
+import { queue, nextStep } from '../src/state/guide';
+describe('próximo passo', () => {
+  it('começa pela preparação do CS50 e depois a aula da semana 0', () => {
+    const q = queue();
+    const s0 = {} as any;
+    const s = { courses: {} } as any; void s0;
+    const first = nextStep(s, 1).step!;
+    expect(first.courseId).toBe('cs50x');
+    expect(first.moduleId).toBe('__setup');
+    const cs = q.filter((g) => g.courseId === 'cs50x' && g.moduleId === 's0').map((g) => g.title);
+    expect(cs[0]).toContain('Assistir à aula da Semana 0');
+    expect(cs).toContain('Resolver o exercício: Starting from Scratch');
+  });
+});

@@ -5,10 +5,14 @@
  */
 export type CourseTrack = 'principal' | 'ia' | 'extra' | 'pago';
 
+export interface Task { t: string; url?: string; how?: string }
+
 export interface CourseModule {
   id: string;
   title: string;
   url?: string;
+  /** passo a passo exato deste módulo (quando existe, substitui o modelo do curso) */
+  tasks?: Task[];
   /** semana do cronograma em que o módulo entra (1–24) */
   week: number;
   deliverable: string;
@@ -340,6 +344,48 @@ for (const c of COURSES) {
   c.setup ??= g.setup;
   c.steps ??= g.steps;
 }
+
+// ------------------------------------------------------------------ CS50x passo a passo exato (problem sets 2026/2027)
+const C_HOW = 'Leia o enunciado inteiro. Resolva no cs50.dev. No fim da página do exercício estão os comandos para testar (check50) e enviar (submit50).';
+const PY_HOW = C_HOW.replace('Resolva no cs50.dev', 'Resolva em Python no cs50.dev');
+type P = [string, string, string?]; // [nome, caminho, alternativa mais difícil]
+const CS50_PSETS: Record<number, P[]> = {
+  0: [['Starting from Scratch', 'scratch']],
+  1: [['Hello, World', 'world'], ["Hello, It's Me", 'me'], ['Mario (versão fácil)', 'mario/less', 'mario/more'], ['Cash', 'cash', 'credit']],
+  2: [['Scrabble', 'scrabble'], ['Readability', 'readability'], ['Caesar', 'caesar', 'substitution']],
+  3: [['Runoff', 'runoff', 'tideman']],
+  4: [['Volume', 'volume'], ['Filter (versão fácil)', 'filter/less', 'filter/more'], ['Recover', 'recover']],
+  5: [['Inheritance', 'inheritance'], ['Speller', 'speller']],
+  6: [['Hello (Python)', 'hello'], ['Readability (Python)', 'readability'], ['DNA', 'dna'], ['Mario (Python, versão fácil)', 'mario/less', 'mario/more'], ['Cash (Python)', 'cash', 'credit']],
+  7: [['Songs', 'songs'], ['Movies', 'movies'], ['Fiftyville', 'fiftyville']],
+  8: [['Trivia', 'trivia'], ['Homepage', 'homepage']],
+  9: [['Birthdays', 'birthdays'], ['Finance', 'finance']],
+};
+const cs50 = COURSES.find((c) => c.id === 'cs50x')!;
+for (let w = 0; w <= 9; w++) {
+  const mod = cs50.modules.find((m) => m.id === `s${w}`)!;
+  mod.tasks = [
+    { t: `Assistir à aula da Semana ${w}`, url: `https://cs50.harvard.edu/x/weeks/${w}/`, how: 'Na página da semana, abra o vídeo da aula e escolha a versão dublada em português. Se preferir, use o site em português: cs50.ly/pt.' },
+    { t: `Ler as notas da aula ${w}`, url: `https://cs50.harvard.edu/x/notes/${w}/`, how: 'Leia com calma e anote no DevQuests (botão Notas) o que não entendeu. Leve as dúvidas para a Ada.' },
+    ...CS50_PSETS[w].map(([name, path, alt]) => ({
+      t: `Resolver o exercício: ${name}`,
+      url: `https://cs50.harvard.edu/x/psets/${w}/${path}/`,
+      how: (w === 0 ? 'Faça o projeto no scratch.mit.edu seguindo os requisitos da página. Salve o arquivo (.sb3) no computador e envie pelo submit.cs50.io.' : w >= 6 && w !== 7 && w !== 8 ? PY_HOW : C_HOW) + (alt ? ` Quer um desafio maior? Faça a versão difícil no lugar: cs50.harvard.edu/x/psets/${w}/${alt}/` : ''),
+    })),
+    { t: `Conferir a nota do Problem Set ${w}`, url: 'https://cs50.me/cs50x', how: 'Entre com o GitHub e veja se cada exercício passou de 70%. Se algum ficou abaixo, corrija e envie de novo.' },
+  ];
+}
+cs50.modules.find((m) => m.id === 'final')!.tasks = [
+  { t: 'Ler as regras do projeto final', url: 'https://cs50.harvard.edu/x/project/', how: 'Leia o que é exigido (vídeo curto de apresentação e README).' },
+  { t: 'Construir o projeto final', url: 'https://cs50.dev/', how: 'Escolha algo que você usaria — ele também vira projeto de portfólio.' },
+  { t: 'Gravar o vídeo de até 3 minutos e enviar', url: 'https://cs50.harvard.edu/x/project/', how: 'Siga as instruções de envio da página do projeto final.' },
+  { t: 'Pegar o certificado grátis', url: 'https://cs50.me/cs50x', how: 'Com todos os problem sets e o projeto acima de 70%, o link do certificado aparece no painel. Registre o link no DevQuests.' },
+];
+cs50.setup = [
+  { title: 'Criar conta grátis no edX', url: 'https://courses.edx.org/register' },
+  { title: 'Entrar no curso pelo submit.cs50.io: faça login com o GitHub, autorize, marque a caixa de acesso da equipe e clique em Join course', url: 'https://submit.cs50.io/invites/9770b67479384c4d8c37790779e466d9' },
+  { title: 'Abrir o cs50.dev com o GitHub e, no terminal, rodar update50', url: 'https://cs50.dev/' },
+];
 
 export const LEVELS: { id: Level; title: string; desc: string }[] = [
   { id: 1, title: 'Iniciante', desc: 'Meses 1 e 2: lógica, computação, HTML, CSS e JavaScript.' },

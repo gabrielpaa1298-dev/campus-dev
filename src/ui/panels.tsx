@@ -15,6 +15,8 @@ import { COURSES, LEVELS, TRACK_LABEL, courseById, modulesForWeek, type Level } 
 import { CodeEditor } from './CodeEditor';
 import { bus } from '../lib/bus';
 import { sfx } from '../lib/sound';
+import { GuideCard } from './Guide';
+import { tasksOf } from '../state/guide';
 import { supabase, inClaude, getSession, signInWithEmail, signInWithGoogle, signOut } from '../lib/supabase';
 
 export type Panel =
@@ -24,7 +26,8 @@ export type Panel =
   | { kind: 'challenges' | 'review' | 'trophies' | 'rank' | 'reports' | 'agenda' | 'notes' | 'library' | 'courses' | 'projects' | 'planner' | 'wardrobe' | 'settings' | 'skills' | 'mentor' | 'mentor-ex' | 'help' }
   | { kind: 'mentor'; seed?: string }
   | { kind: 'quiz'; missionId: string }
-  | { kind: 'courses'; focus?: string; focusModule?: string };
+  | { kind: 'courses'; focus?: string; focusModule?: string }
+  | { kind: 'guide' };
 
 type Open = (p: Panel) => void;
 
@@ -107,7 +110,7 @@ export function ActivityPanel({ mission, open, onClose }: { mission: Mission; op
           <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>{w.lessons.map((l, i) => <li key={l} style={{ fontWeight: i === m.day % DAYS_PER_WEEK ? 700 : 400, color: i === m.day % DAYS_PER_WEEK ? 'var(--gold)' : undefined }}>{l}</li>)}</ol>
         </div>
       )}
-      {(m.kind === 'curso' || m.kind === 'ia') && <WeekCourses week={w.n} open={open} />}
+      {(m.kind === 'curso' || m.kind === 'ia') && <div style={{ marginBottom: 12 }}><GuideCard compact onOpenFull={() => open({ kind: 'guide' })} /></div>}
       <h3>Objetivos</h3>
       <div className="list-clean" style={{ marginBottom: 14 }}>
         {objectives.map((o, i) => (
@@ -420,7 +423,6 @@ function CourseSteps({ courseId, focusModule, curWeek }: { courseId: string; foc
   const setupDone = setup.every((_, i) => p?.setup?.[i]);
   const firstOpen = c.modules.find((m) => !p?.modules[m.id])?.id;
   const [openMod, setOpenMod] = useState<string | undefined>(focusModule ?? firstOpen);
-  const steps = c.steps ?? [];
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       {setup.length > 0 && (
@@ -438,6 +440,8 @@ function CourseSteps({ courseId, focusModule, curWeek }: { courseId: string; foc
       )}
       <h3 style={{ margin: '4px 0 0' }}>Módulos — siga os passos e só então conclua</h3>
       {c.modules.map((m, mi) => {
+        const tasks = tasksOf(c, m);
+        const steps = tasks.map((t) => t.t);
         const done = !!p?.modules[m.id];
         const ticked = new Set(p?.steps?.[m.id] ?? []);
         const all = steps.every((_, i) => ticked.has(i));
@@ -451,13 +455,12 @@ function CourseSteps({ courseId, focusModule, curWeek }: { courseId: string; foc
             </button>
             {isOpen && (
               <div style={{ padding: '0 12px 12px', display: 'grid', gap: 8 }}>
-                <a className="btn" href={m.url ?? c.url} target="_blank" rel="noreferrer" style={{ justifySelf: 'start' }}>Abrir este módulo no site oficial ↗</a>
                 <ol className="list-clean" style={{ counterReset: 'n' }}>
                   {steps.map((st, i) => (
                     <li key={i}>
                       <label className="objective">
                         <input type="checkbox" checked={ticked.has(i)} disabled={done} onChange={() => toggleModuleStep(c.id, m.id, i)} />
-                        <span><b>{i + 1}.</b> {st}</span>
+                        <span><b>{i + 1}.</b> {st}{tasks[i].url && <> · <a href={tasks[i].url} target="_blank" rel="noreferrer">abrir ↗</a></>}{tasks[i].how && <span className="small muted" style={{ display: 'block' }}>{tasks[i].how}</span>}</span>
                       </label>
                     </li>
                   ))}

@@ -172,6 +172,35 @@ export function toggleModuleStep(courseId: string, moduleId: string, idx: number
   }, { silent: true });
 }
 
+/** marca uma tarefa do "Próximo passo"; ao completar todas do módulo, conclui o módulo (+XP) */
+export function completeGuideStep(courseId: string, moduleId: string, idx: number, total: number) {
+  update((d) => {
+    const c = (d.courses[courseId] ??= { modules: {} });
+    if (moduleId === '__setup') { (c.setup ??= {})[idx] = now(); return; }
+    c.steps ??= {}; c.stepAt ??= {};
+    const cur = new Set(c.steps[moduleId] ?? []);
+    cur.add(idx);
+    c.steps[moduleId] = [...cur].sort((a, b) => a - b);
+    c.stepAt[`${moduleId}:${idx}`] = now();
+    if (cur.size >= total && !c.modules[moduleId]) {
+      c.modules[moduleId] = now();
+      const course = courseById(courseId);
+      grant(d, XP.moduloCurso, `${course?.name}: ${course?.modules.find((m) => m.id === moduleId)?.title ?? moduleId}`);
+    }
+  });
+}
+
+export function undoGuideStep(courseId: string, moduleId: string, idx: number) {
+  update((d) => {
+    const c = d.courses[courseId];
+    if (!c) return;
+    if (moduleId === '__setup') { if (c.setup) delete c.setup[idx]; return; }
+    c.steps = { ...(c.steps ?? {}), [moduleId]: (c.steps?.[moduleId] ?? []).filter((i) => i !== idx) };
+    if (c.stepAt) delete c.stepAt[`${moduleId}:${idx}`];
+    if (c.modules[moduleId]) { delete c.modules[moduleId]; d.xp = Math.max(0, d.xp - XP.moduloCurso); }
+  }, { silent: true });
+}
+
 export function registerCertificate(courseId: string, url: string) {
   update((d) => {
     const c = (d.courses[courseId] ??= { modules: {} });
