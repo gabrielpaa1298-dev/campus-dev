@@ -430,10 +430,10 @@ function CourseSteps({ courseId, focusModule, curWeek }: { courseId: string; foc
           <h3>{setupDone ? '✓ Preparação feita' : '1º passo: preparação (uma vez só)'}</h3>
           <div className="list-clean">
             {setup.map((st, i) => (
-              <label key={i} className="objective">
-                <input type="checkbox" checked={!!p?.setup?.[i]} onChange={() => toggleCourseSetup(c.id, i)} />
-                <span style={{ flex: 1 }}>{st.title}{st.url && <> · <a href={st.url} target="_blank" rel="noreferrer">abrir ↗</a></>}</span>
-              </label>
+              <div key={i} className={`step-row ${p?.setup?.[i] ? 'ok' : ''}`}>
+                <input type="checkbox" aria-label={`Marcar preparação ${i + 1}`} checked={!!p?.setup?.[i]} onChange={() => toggleCourseSetup(c.id, i)} />
+                {st.url ? <a className="step-link" href={st.url} target="_blank" rel="noreferrer"><b>{i + 1}.</b> {st.title} <span className="step-go">abrir ↗</span></a> : <span className="step-link"><b>{i + 1}.</b> {st.title}</span>}
+              </div>
             ))}
           </div>
         </div>
@@ -455,15 +455,25 @@ function CourseSteps({ courseId, focusModule, curWeek }: { courseId: string; foc
             </button>
             {isOpen && (
               <div style={{ padding: '0 12px 12px', display: 'grid', gap: 8 }}>
-                <ol className="list-clean" style={{ counterReset: 'n' }}>
-                  {steps.map((st, i) => (
-                    <li key={i}>
-                      <label className="objective">
-                        <input type="checkbox" checked={ticked.has(i)} disabled={done} onChange={() => toggleModuleStep(c.id, m.id, i)} />
-                        <span><b>{i + 1}.</b> {st}{tasks[i].url && <> · <a href={tasks[i].url} target="_blank" rel="noreferrer">abrir ↗</a></>}{tasks[i].how && <span className="small muted" style={{ display: 'block' }}>{tasks[i].how}</span>}</span>
-                      </label>
-                    </li>
-                  ))}
+                <p className="small muted" style={{ margin: 0 }}>Clique no passo para abrir exatamente onde fazer. Fez? Marque o quadrado.</p>
+                <ol className="list-clean">
+                  {steps.map((st, i) => {
+                    const t = tasks[i];
+                    const isNext = !done && !ticked.has(i) && steps.findIndex((_, j) => !ticked.has(j)) === i;
+                    return (
+                      <li key={i} className={`step-row ${ticked.has(i) ? 'ok' : ''} ${isNext ? 'next' : ''}`}>
+                        <input type="checkbox" aria-label={`Marcar passo ${i + 1} como feito`} checked={ticked.has(i)} disabled={done} onChange={() => toggleModuleStep(c.id, m.id, i)} />
+                        {t.url ? (
+                          <a className="step-link" href={t.url} target="_blank" rel="noreferrer" title="Abrir exatamente onde fazer este passo">
+                            <b>{i + 1}.</b> {st} <span className="step-go">abrir ↗</span>
+                            {t.how && <span className="small muted" style={{ display: 'block', fontWeight: 400 }}>{t.how}</span>}
+                          </a>
+                        ) : (
+                          <span className="step-link"><b>{i + 1}.</b> {st}{t.how && <span className="small muted" style={{ display: 'block' }}>{t.how}</span>}</span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ol>
                 <div className="small"><b>Entrega que comprova:</b> {m.deliverable}</div>
                 {done ? <button className="btn ghost" style={{ justifySelf: 'start' }} onClick={() => toggleCourseModule(c.id, m.id)}>Desmarcar módulo</button>

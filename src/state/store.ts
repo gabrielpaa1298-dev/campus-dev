@@ -51,6 +51,20 @@ export async function init() {
   const loaded = await Promise.all(adapters.map((a) => a.load().catch(() => null)));
   const best = loaded.filter(Boolean).sort((a, b) => (b!.savedAt ?? '').localeCompare(a!.savedAt ?? ''))[0];
   if (best) state = { ...defaultState(), ...best, profile: { ...defaultState().profile, ...best.profile } };
+  // migração: passos antigos do CS50 (modelo genérico de 6 passos) → passos exatos (aula, notas, exercícios, nota)
+  const cs = state.courses?.cs50x;
+  if (cs?.steps && !cs.stepAt) {
+    const mods = courseById('cs50x')!.modules;
+    for (const [mid, old] of Object.entries(cs.steps)) {
+      const total = mods.find((m) => m.id === mid)?.tasks?.length ?? 0;
+      const mapped: number[] = [];
+      if (old.includes(1)) mapped.push(0);
+      if (old.includes(2)) mapped.push(1);
+      if (old.includes(5) && total) mapped.push(total - 1);
+      cs.steps[mid] = mapped;
+    }
+    cs.stepAt = {};
+  }
   ready = true;
   emit();
 }
